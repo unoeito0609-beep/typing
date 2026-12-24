@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KEYPULSE - 日本語タイピングゲーム</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-base: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --accent: #2563eb;
+      --accent-indigo: #4f46e5;
+      --emerald: #059669;
+      --rose: #e11d48;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.05), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(79, 70, 229, 0.05), transparent 36%),
+        radial-gradient(circle at 50% 95%, rgba(5, 150, 105, 0.04), transparent 40%);
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .clean-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    }
+
+    /* すべてのボタン・カードのタップ／クリック反応を最適化 */
+    button,
+    .mode-card {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active:not(:disabled),
+    .mode-card:active {
+      transform: scale(0.97) !important;
+    }
+
+    .mode-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .mode-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -10px rgba(37, 99, 235, 0.14);
+    }
+
+    .mode-card.active {
+      border-color: #2563eb;
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15), 0 12px 24px -10px rgba(37, 99, 235, 0.18);
+    }
+
+    /* ミス時のシェイク */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.2s ease-in-out;
+    }
+
+    /* 画面全体のシェイク */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-8px, 3px); }
+      30% { transform: translate(8px, -3px); }
+      45% { transform: translate(-6px, -2px); }
+      60% { transform: translate(6px, 2px); }
+      75% { transform: translate(-3px, 1px); }
+      90% { transform: translate(3px, -1px); }
+    }
+    .animate-screen-shake {
+      animation: screenShake 0.24s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* ミス時の赤フラッシュ＆ビネット（デバフ演出） */
+    @keyframes flashError {
+      0% {
+        opacity: 1;
+        background-color: rgba(225, 29, 72, 0.18);
+        box-shadow: inset 0 0 90px 28px rgba(225, 29, 72, 0.42);
+      }
+      100% {
+        opacity: 0;
+        background-color: rgba(225, 29, 72, 0);
+        box-shadow: inset 0 0 0 0 rgba(225, 29, 72, 0);
+      }
+    }
+    .flash-error {
+      animation: flashError 0.24s ease-out forwards;
+    }
+
+    /* ルビ（読み仮名）スタイル */
+    ruby {
+      ruby-position: over;
+    }
+    rt {
+      font-size: 0.42em;
+      font-weight: 700;
+      color: #64748b;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      user-select: none;
+    }
+
+    /* 問題切り替えポップ */
+    @keyframes popWord {
+      0% { opacity: 0.35; transform: translateY(4px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop-word {
+      animation: popWord 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* 画面切り替えフェード */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+
+    /* 現在文字のアンダーライン */
+    .char-current {
+      position: relative;
+      color: #2563eb;
+      font-weight: 800;
+    }
+    .char-current::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 3px;
+      border-radius: 999px;
+      background-color: #2563eb;
+    }
+
+    /* キーボードキー */
+    .kbd-key {
+      transition: transform 0.06s ease, background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease, box-shadow 0.08s ease;
+      box-shadow: 0 2px 0 #cbd5e1;
+    }
+    .kbd-guide {
+      background-color: #2563eb !important;
+      border-color: #1d4ed8 !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 0 #1e40af, 0 0 0 3px rgba(37, 99, 235, 0.22) !important;
+      font-weight: 800 !important;
+    }
+    .kbd-hit {
+      background-color: #059669 !important;
+      border-color: #047857 !important;
+      color: #ffffff !important;
+      transform: translateY(2px) !important;
+      box-shadow: 0 0 0 #047857 !important;
+    }
+    .kbd-miss {
+      background-color: #e11d48 !important;
+      border-color: #be123c !important;
+      color: #ffffff !important;
+      transform: translateY(2px) !important;
+      box-shadow: 0 0 0 #be123c !important;
+    }
+
+    /* コンボフローティング */
+    @keyframes floatUp {
+      0% { transform: translate(-50%, 0) scale(0.95); opacity: 1; }
+      100% { transform: translate(-50%, -32px) scale(1.08); opacity: 0; }
+    }
+    .animate-float-up {
+      animation: floatUp 0.65s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- ミス時の画面フラッシュ -->
+  <div id="flash-overlay" class="fixed inset-0 pointer-events-none z-50 opacity-0"></div>
+
+  <!-- ヘッダー（全画面共通・コンパクト） -->
+  <header class="w-full max-w-6xl mx-auto px-5 h-14 flex items-center justify-between shrink-0 z-10">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm">
+        <svg class="w-4.5 h-4.5 text-white w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h10m-10 5h16M18 11l3 3-3 3" />
+        </svg>
+      </div>
+      <div class="flex items-baseline gap-2">
+        <h1 class="text-lg font-black tracking-tight text-slate-900">KEYPULSE</h1>
+        <span class="hidden sm:inline text-xs font-medium text-slate-400">日本語ローマ字タイピング</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- サウンドON/OFF -->
+      <button
+        id="sound-toggle-btn"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-blue-600 transition cursor-pointer shadow-sm"
+        title="サウンド切替"
+      >
+        <svg id="sound-icon-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="sound-icon-off" class="w-4 h-4 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+        <span id="sound-label">音 ON</span>
+      </button>
+
+      <!-- プレイ中のみ表示する右上メニューボタン -->
+      <button
+        id="header-menu-btn"
+        class="hidden items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-900 text-xs font-bold text-white transition cursor-pointer shadow-sm"
+        title="メニューを開く (Esc)"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span>メニュー</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインエリア（残り高さを自動フィット） -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-5 pb-4 flex flex-col justify-center overflow-hidden">
+
+    <!-- ========================================
+         1. スタート・モード選択画面
+    ========================================= -->
+    <section id="screen-start" class="w-full max-w-3xl mx-auto animate-fade-in">
+      <div class="clean-card rounded-3xl p-6 sm:p-9">
+        <div class="text-center mb-7">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold mb-3">
+            日本語（ローマ字入力）専用
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 mb-2">
+            モードを選んでスタート
+          </h2>
+          <p class="text-sm text-slate-500">
+            時間アタック2種・300文字タイムアタックから選択できます（IMEはOFF推奨）
+          </p>
+        </div>
+
+        <!-- 3モード選択カード -->
+        <div id="mode-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-7">
+          <button data-mode="time60" class="mode-card active rounded-2xl border-2 border-slate-200 bg-white p-5 text-left cursor-pointer">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-lg font-black text-slate-900">60秒</span>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">時間</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              60秒間のスピード勝負。総入力文字数と正確性を計測します。
+            </p>
+          </button>
+
+          <button data-mode="time180" class="mode-card rounded-2xl border-2 border-slate-200 bg-white p-5 text-left cursor-pointer">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-lg font-black text-slate-900">3分</span>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">時間</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              180秒間の持久力チャレンジ。安定したリズムで打ち続けます。
+            </p>
+          </button>
+
+          <button data-mode="chars300" class="mode-card rounded-2xl border-2 border-slate-200 bg-white p-5 text-left cursor-pointer">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-lg font-black text-slate-900">300文字</span>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">文字数</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              ローマ字300文字を打ち切るまでのクリアタイムを測定します。
+            </p>
+          </button>
+        </div>
+
+        <!-- スタートボタン -->
+        <button
+          id="start-btn"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99] text-white font-black text-base tracking-wide shadow-lg shadow-blue-600/20 transition cursor-pointer flex items-center justify-center gap-2.5"
+        >
+          <span>スタート</span>
+          <span class="font-mono-code text-xs font-semibold px-2 py-0.5 rounded bg-white/20">Enter / Space</span>
+        </button>
+
+        <div class="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[11px] text-slate-400">
+          <span>柔軟なローマ字判定（si/shi・tu/tsu・n/nn 等）</span>
+          <span>Escキーでいつでも中断可能</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================
+         2. ゲームプレイ画面
+    ========================================= -->
+    <section id="screen-play" class="hidden w-full h-full flex-col justify-between gap-3 py-1 animate-fade-in">
+      <!-- リアルタイムHUD -->
+      <div class="clean-card rounded-2xl px-5 py-3 shrink-0">
+        <div class="grid grid-cols-5 gap-3 items-center mb-2.5">
+          <div>
+            <div id="hud-primary-label" class="text-[11px] font-bold text-slate-400">残り時間</div>
+            <div id="hud-primary-value" class="text-2xl font-black font-mono-code text-blue-600 leading-tight">60.0</div>
+          </div>
+          <div>
+            <div id="hud-secondary-label" class="text-[11px] font-bold text-slate-400">スコア</div>
+            <div id="hud-secondary-value" class="text-2xl font-black font-mono-code text-slate-900 leading-tight">0</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400">速度 (KPM / WPM)</div>
+            <div class="text-lg sm:text-xl font-black font-mono-code text-indigo-600 leading-tight">
+              <span id="hud-kpm">0</span><span class="text-xs font-semibold text-slate-400 mx-1">/</span><span id="hud-wpm">0</span>
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400">正確率</div>
+            <div id="hud-acc" class="text-2xl font-black font-mono-code text-emerald-600 leading-tight">100%</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] font-bold text-slate-400">コンボ</div>
+            <div id="hud-combo" class="text-2xl font-black font-mono-code text-slate-800 leading-tight">0</div>
+    <section id="screen-result" class="hidden w-full max-w-2xl mx-auto animate-fade-in">
+      <div class="clean-card rounded-3xl p-6 sm:p-10 text-center">
+        <div class="text-xs font-bold tracking-widest text-blue-600 uppercase mb-1">RESULT</div>
+        <h2 id="res-mode-title" class="text-2xl sm:text-3xl font-black text-slate-900 mb-6">60秒モード 結果</h2>
+
+        <!-- 上：メインスコア（総入力文字数 または かかった時間） -->
+        <div class="rounded-3xl bg-slate-50 border-2 border-slate-200 py-7 px-6 mb-5">
+          <div id="res-main-label" class="text-sm font-bold text-slate-500 mb-1">総入力文字数</div>
+          <div class="flex items-baseline justify-center gap-2">
+            <span id="res-main-value" class="text-5xl sm:text-6xl font-black font-mono-code text-blue-600 tracking-tight">0</span>
+            <span id="res-main-unit" class="text-xl font-bold text-slate-500">文字</span>
+          </div>
+        </div>
+
+        <!-- 下：3項目のみ（キー/分・正確性・ミス数） -->
+        <div class="grid grid-cols-3 gap-3 mb-8">
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">キー/分</div>
+            <div id="res-kpm" class="text-2xl sm:text-3xl font-black font-mono-code text-slate-900">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">正確性</div>
+            <div id="res-acc" class="text-2xl sm:text-3xl font-black font-mono-code text-emerald-600">100.0%</div>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">ミス数</div>
+            <div id="res-miss" class="text-2xl sm:text-3xl font-black font-mono-code text-rose-600">0</div>
+          </div>
+        </div>
+
+        <!-- ボタン -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            id="retry-btn"
+            class="py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-base shadow-md shadow-blue-600/20 transition cursor-pointer"
+          >
+            もう一度プレイ <span class="font-mono-code text-xs font-normal ml-1 opacity-85">(Enter / Space)</span>
+          </button>
+          <button
+            id="back-modes-btn"
+            class="py-3.5 px-6 rounded-2xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-base transition cursor-pointer"
+          >
+            モード選択に戻る
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- プレイ中一時停止メニューモーダル -->
+  <div
+    id="pause-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pause-modal-title"
+  >
+    <div class="clean-card rounded-3xl p-6 sm:p-7 w-full max-w-xs text-center">
+      <div class="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 mb-3">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6" />
+        </svg>
+      </div>
+      <h3 id="pause-modal-title" class="text-xl font-black text-slate-900 mb-1">一時停止</h3>
+      <p class="text-xs text-slate-500 mb-6">タイマーを止めています</p>
+
+      <div class="flex flex-col gap-2.5">
+        <button
+          id="menu-resume-btn"
+          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm shadow-md shadow-blue-600/20 transition cursor-pointer"
+        >
+          再開
+        </button>
+        <button
+          id="menu-reset-btn"
+          class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-bold text-sm transition cursor-pointer"
+        >
+          リセット
+        </button>
+        <button
+          id="menu-home-btn"
+          class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-rose-600 font-bold text-sm transition cursor-pointer"
+        >
+          ホーム
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * KEYPULSE - ホワイトテーマ 日本語（ローマ字）専用タイピングゲーム
+     */
+
+    // ============================================================
+    // 1. モード定義（3モードのみ）
+    // ============================================================
+    const MODES = {
+      time60:   { id: 'time60',   type: 'time',  limit: 60,   label: '60秒モード',    short: '60秒' },
+      time180:  { id: 'time180',  type: 'time',  limit: 180,  label: '3分モード',     short: '3分' },
+      chars300: { id: 'chars300', type: 'chars', target: 300, label: '300文字モード', short: '300文字' }
+    };
+
+    // ============================================================
+    // 2. 日本語問題データ（135問以上：日常・ことわざ・IT・小学校5教科）
+    // ============================================================
+    const JAPANESE_WORDS = [
+      // --- 小学校：国語 ---
+      { text: 'もちもちのき', kana: 'もちもちのき' },
+      { text: 'スイミー', kana: 'すいみー' },
+      { text: 'ごんぎつね', kana: 'ごんぎつね' },
+      { text: 'ちいちゃんのかげおくり', kana: 'ちいちゃんのかげおくり' },
+      { text: '大造じいさんとがん', kana: 'だいぞうじいさんとがん' },
+      { text: 'やまなし', kana: 'やまなし' },
+      { text: '春の七草', kana: 'はるのななくさ' },
+      { text: '春はあけぼの', kana: 'はるはあけぼの' },
+      { text: '竹取物語', kana: 'たけとりものがたり' },
+      { text: '俳句の五七五', kana: 'はいくのごしちご' },
+      { text: '丁寧語と尊敬語と謙譲語', kana: 'ていねいごとそんけいごとけんじょうご' },
+      { text: '主語と述語の関係', kana: 'しゅごとじゅつごのかんけい' },
+
+      // --- 小学校：算数 ---
+      { text: '三角形の内角の和は百八十度', kana: 'さんかっけいのないかくのわはひゃくはちじゅうど' },
+      { text: '円の面積は半径かける半径かける円周率', kana: 'えんのめんせきははんけいかけるはんけいかけるえんしゅうりつ' },
+      { text: '平行四辺形の面積は底辺かける高さ', kana: 'へいこうしへんけいのめんせきはていへんかけるたかさ' },
+      { text: '台形の面積を求める公式', kana: 'だいけいのめんせきをもとめるこうしき' },
+      { text: '速さは道のりわる時間', kana: 'はやさはみちのりわるじかん' },
+      { text: '割合は比べられる量わるもとにする量', kana: 'わりあいはくらべられるりょうわるもとにするりょう' },
+      { text: '公倍数と公約数', kana: 'こうばいすうとこうやくすう' },
+      { text: '分数の通分と約分', kana: 'ぶんすうのつうぶんとやくぶん' },
+      { text: '比例と反比例のグラフ', kana: 'ひれいとはんぴれいのぐらふ' },
+      { text: '直方体と立方体の体積', kana: 'ちょくほうたいとりっぽうたいのたいせき' },
+
+      // --- 小学校：理科 ---
+      { text: '水の沸点は百度で氷点は零度', kana: 'みずのふってんはひゃくどでひょうてんはれいど' },
+      { text: '光合成は二酸化炭素と水と光を使う', kana: 'こうごうせいはにさんかたんそとみずとひかりをつかう' },
+      { text: 'てこの原理は支点と力点と作用点', kana: 'てこのげんりはしてんとりきてんとさようてん' },
+      { text: '電気は直列つなぎと並列つなぎ', kana: 'でんきはちょくれつつなぎとへいれつつなぎ' },
+      { text: '植物のつくりは根と茎と葉', kana: 'しょくぶつのつくりはねとくきとは' },
+      { text: '星座のオリオン座と冬の大三角', kana: 'せいざのおりおんざとふゆのだいさんかく' },
+      { text: '月の満ち欠けと満月', kana: 'つきのみちかけとまんげつ' },
+      { text: 'メダカのオスとメスの見分け方', kana: 'めだかのおすとめすのみわけかた' },
+      { text: '空気は酸素と窒素が主成分', kana: 'くうきはさんそとちっそがしゅせいぶん' },
+      { text: '水溶液のリトマス紙の反応', kana: 'すいようえきのりとますしのはんのう' },
+
+      // --- 小学校：社会 ---
+      { text: '日本の首都は東京', kana: 'にほんのしゅとはとうきょう' },
+      { text: '日本で一番高い山は富士山', kana: 'にほんでいちばんたかいやまはふじさん' },
+      { text: '日本で一番長い川は信濃川', kana: 'にほんでいちばんながいかわはしなのがわ' },
+      { text: '日本で一番大きい湖は琵琶湖', kana: 'にほんでいちばんおおきいみずうみはびわこ' },
+      { text: '縄文時代から弥生時代へ', kana: 'じょうもんじだいからやよいじだいへ' },
+      { text: '聖徳太子の十七条の憲法', kana: 'しょうとくたいしのじゅうしちじょうのけんぽう' },
+      { text: '鎌倉幕府を開いた源頼朝', kana: 'かまくらばくふをひらいたみなもとのよりとも' },
+      { text: '織田信長と豊臣秀吉と徳川家康', kana: 'おだのぶながととよとみひでよしととくがわいえやす' },
+      { text: '江戸時代の参勤交代', kana: 'えどじだいのさんきんこうたい' },
+      { text: '明治維新と文明開化', kana: 'めいじいしんとぶんめいかいか' },
+      { text: '日本国憲法の三原則', kana: 'にほんこくけんぽうのさんげんそく' },
+      { text: '国会と内閣と裁判所の三権分立', kana: 'こっかいとないかくとさいばんしょのさんけんぶんりつ' },
+
+      // --- 小学校：英語 ---
+      { text: 'ハローナイスツウミーチュウ', kana: 'はろーないすつうみーちゅう' },
+      { text: 'ハウアーユーアイムファイン', kana: 'はうあーゆーあいむふぁいん' },
+      { text: 'グッドモーニングエブリワン', kana: 'ぐっどもーにんぐえぶりわん' },
+      { text: 'ホワットタイムイズイットナウ', kana: 'ほわっとたいむいずいっとなう' },
+      { text: 'サンキューベリーマッチ', kana: 'さんきゅーべりーまっち' },
+      { text: 'ハッピーバースデートゥーユー', kana: 'はっぴーばーすでーとぅーゆー' },
+      { text: 'アイライクアップルアンドバナナ', kana: 'あいらいくあっぷるあんどばなな' },
+      { text: 'ディスイズアペン', kana: 'でぃすいずあぺん' },
+      { text: 'シーユーアゲイン', kana: 'しーゆーあげいん' },
+
+      // --- 単語・季節・自然 ---
+      { text: 'さくら', kana: 'さくら' },
+      { text: 'ひまわり', kana: 'ひまわり' },
+      { text: 'もみじ', kana: 'もみじ' },
+      { text: 'ゆきげしき', kana: 'ゆきげしき' },
+      { text: 'あさひ', kana: 'あさひ' },
+      { text: 'ゆうやけ', kana: 'ゆうやけ' },
+      { text: 'ほしぞら', kana: 'ほしぞら' },
+      { text: 'しおかぜ', kana: 'しおかぜ' },
+      { text: 'こもれび', kana: 'こもれび' },
+      { text: 'みずうみ', kana: 'みずうみ' },
+      { text: 'しんりんよく', kana: 'しんりんよく' },
+      { text: 'はなびたいかい', kana: 'はなびたいかい' },
+      { text: 'なつまつり', kana: 'なつまつり' },
+      { text: 'はるかぜ', kana: 'はるかぜ' },
+      { text: 'あきばれ', kana: 'あきばれ' },
+
+      // --- 日常・食べ物・ライフスタイル ---
+      { text: 'おはようございます', kana: 'おはようございます' },
+      { text: 'ありがとうございます', kana: 'ありがとうございます' },
+      { text: 'よろしくお願いいたします', kana: 'よろしくおねがいいたします' },
+      { text: '今日もいい天気ですね', kana: 'きょうもいいてんきですね' },
+      { text: 'コーヒーを飲んでひと休み', kana: 'こーひーをのんでひとやすみ' },
+      { text: '焼きたてのパンが美味しい', kana: 'やきたてのぱんがおいしい' },
+      { text: 'お気に入りのカフェに行く', kana: 'おきにいりのかふぇにいく' },
+      { text: '週末に映画を見に行く', kana: 'しゅうまつにえいがをみにいく' },
+      { text: '音楽を聴いてリラックス', kana: 'おんがくをきいてりらっくす' },
+      { text: '図書館で本を借りて読む', kana: 'としょかんでほんをかりてよむ' },
+      { text: 'カメラを持って街を歩く', kana: 'かめらをもってまちをあるく' },
+      { text: '温かいスープで体が温まる', kana: 'あたたかいすーぷでからだがあたたまる' },
+      { text: '新鮮な野菜をたっぷり食べる', kana: 'しんせんなやさいをたっぷりたべる' },
+      { text: 'ラーメンに煮卵をトッピング', kana: 'らーめんににたまごをとっぴんぐ' },
+      { text: 'お寿司と味噌汁の組み合わせ', kana: 'おすしとみそしるのくみあわせ' },
+      { text: '甘いチョコレートで気分転換', kana: 'あまいちょこれーとできぶんてんかん' },
+      { text: '散歩しながら季節を感じる', kana: 'さんぽしながらきせつをかんじる' },
+      { text: '部屋を片付けてすっきりする', kana: 'へやをかたづけてすっきりする' },
+      { text: '早寝早起きを心がけている', kana: 'はやねはやおきをこころがけている' },
+      { text: 'お風呂上がりに冷たいお茶', kana: 'おふろあがりにつめたいおちゃ' },
+
+      // --- ことわざ・慣用句 ---
+      { text: '継続は力なり', kana: 'けいぞくはちからなり' },
+      { text: '早起きは三文の徳', kana: 'はやおきはさんもんのとく' },
+      { text: '千里の道も一歩から', kana: 'せんりのみちもいっぽから' },
+      { text: '石の上にも三年', kana: 'いしのうえにもさんねん' },
+      { text: '七転び八起き', kana: 'ななころびやおき' },
+      { text: '猿も木から落ちる', kana: 'さるもきからおちる' },
+      { text: '急がば回れ', kana: 'いそがばまわれ' },
+      { text: '塵も積もれば山となる', kana: 'ちりもつもればやまとなる' },
+      { text: '百聞は一見に如かず', kana: 'ひゃくぶんはいっけんにしかず' },
+      { text: '備えあれば憂いなし', kana: 'そなえあればうれいなし' },
+      { text: '笑う門には福来る', kana: 'わらうかどにはふくきたる' },
+      { text: '案ずるより産むが易し', kana: 'あんずるよりうむがやすし' },
+      { text: '能ある鷹は爪を隠す', kana: 'のうあるたかはつめをかくす' },
+      { text: '温故知新', kana: 'おんこちしん' },
+      { text: '一期一会', kana: 'いちごいちえ' },
+
+      // --- 仕事・学習・IT・パソコン ---
+      { text: 'タイピングの練習を毎日続ける', kana: 'たいぴんぐのれんしゅうをまいにちつづける' },
+      { text: 'キーボードを見ずに打つ練習', kana: 'きーぼーどをみずにうつれんしゅう' },
+      { text: '正確さとスピードを両立する', kana: 'せいかくさとすぴーどをりょうりつする' },
+      { text: '集中力を高めて作業を進める', kana: 'しゅうちゅうりょくをたかめてさぎょうをすすめる' },
+      { text: '明日のスケジュールを確認する', kana: 'あすのすけじゅーるをかくにんする' },
+      { text: '大切なデータをバックアップする', kana: 'たいせつなでーたをばっくあっぷする' },
+      { text: '新しいアイデアをメモに書く', kana: 'あたらしいあいであをめもにかく' },
+      { text: 'スマートフォンを充電する', kana: 'すまーとふぉんをじゅうでんする' },
+      { text: 'インターネットで情報を調べる', kana: 'いんたーねっとでじょうほうをしらべる' },
+      { text: 'オンライン会議に参加する', kana: 'おんらいんかいぎにさんかする' },
+      { text: '分かりやすい資料を作成する', kana: 'わかりやすいしりょうをさくせいする' },
+      { text: 'プログラミングを基礎から学ぶ', kana: 'ぷろぐらみんぐをきそからまなぶ' },
+      { text: 'アプリのデザインを改善する', kana: 'あぷりのでざいんをかいぜんする' },
+      { text: '短い時間で効率よく働く', kana: 'みじかいじかんでこうりつよくはたらく' },
+      { text: '小さな成功体験を積み重ねる', kana: 'ちいさなせいこうたいけんをつみかさねる' },
+
+      // --- 旅行・文化・趣味 ---
+      { text: '北海道の冬は雪景色が綺麗', kana: 'ほっかいどうのふゆはゆきげしきがきれい' },
+      { text: '新幹線で京都へ旅行に行く', kana: 'しんかんせんできょうとへりょこうにいく' },
+      { text: '温泉に入って疲れを癒やす', kana: 'おんせんにはいってつかれをいやす' },
+      { text: '窓の外に青い海が広がる', kana: 'まどのそとにあおいうみがひろがる' },
+      { text: '夜景の見える展望台に登る', kana: 'やけいのみえるてんぼうだいにのぼる' },
+      { text: '美術館でゆっくり絵を鑑賞する', kana: 'びじゅつかんでゆっくりえをかんしょうする' },
+      { text: '公園のベンチで本を読む', kana: 'こうえんのべんちでほんをよむ' },
+      { text: '季節の花を写真に収める', kana: 'きせつのはなをしゃしんにおさめる' },
+      { text: '夜空に輝く満天の星を見る', kana: 'よぞらにかがやくまんてんのほしをみる' },
+      { text: 'ピアノの優しい音色が響く', kana: 'ぴあののやさしいねいろがひびく' },
+      { text: 'サイクリングで風を感じる', kana: 'さいくりんぐでかぜをかんじる' },
+      { text: '手紙を書いて気持ちを伝える', kana: 'てがみをかいてきもちをつたえる' },
+      { text: '新しい趣味を見つけて楽しむ', kana: 'あたらしいしゅみをみつけてたのしむ' },
+      { text: '友達と久しぶりにお茶をする', kana: 'ともだちとひさしぶりにおちゃをする' },
+      { text: '努力はきっと未来につながる', kana: 'どりょくはきっとみらいにつながる' },
+      { text: '深呼吸をしてリラックスしよう', kana: 'しんこきゅうをしてりらっくすしよう' },
+      { text: '自分のペースで一歩ずつ進む', kana: 'じぶんのぺーすでいっぽずつすすむ' },
+      { text: '毎日を丁寧に過ごしたい', kana: 'まいにちをていねいにすごしたい' },
+      { text: '感謝の気持ちを忘れない', kana: 'かんしゃのきもちをわすれない' },
+      { text: '笑顔はまわりを明るくする', kana: 'えがおはまわりをあかるくする' }
+    ];
+
+    // ============================================================
+    // 2-2. 1,000文（重複なし）レパートリー自動生成
+    // ============================================================
+    (function expandWordBankTo1000() {
+      const seen = new Set(JAPANESE_WORDS.map(w => w.text));
+      const addWord = (text, kana) => {
+        if (JAPANESE_WORDS.length >= 1000) return;
+        if (!seen.has(text)) {
+          seen.add(text);
+          JAPANESE_WORDS.push({ text, kana });
+        }
+      };
+
+      const subjects = [
+        { t: '朝', k: 'あさ' }, { t: '昼', k: 'ひる' }, { t: '夕方', k: 'ゆうがた' }, { t: '夜', k: 'よる' },
+        { t: '春', k: 'はる' }, { t: '夏', k: 'なつ' }, { t: '秋', k: 'あき' }, { t: '冬', k: 'ふゆ' },
+        { t: '学校', k: 'がっこう' }, { t: '教室', k: 'きょうしつ' }, { t: '図書館', k: 'としょかん' }, { t: '公園', k: 'こうえん' },
+        { t: '家', k: 'いえ' }, { t: '街', k: 'まち' }, { t: '駅', k: 'えき' }, { t: '海', k: 'うみ' },
+        { t: '山', k: 'やま' }, { t: '川', k: 'かわ' }, { t: '森', k: 'もり' }, { t: '空', k: 'そら' },
+        { t: '友達', k: 'ともだち' }, { t: '家族', k: 'かぞく' }, { t: '先生', k: 'せんせい' }, { t: '自分', k: 'じぶん' },
+        { t: '日本', k: 'にほん' }, { t: '世界', k: 'せかい' }, { t: '未来', k: 'みらい' }, { t: '毎日', k: 'まいにち' },
+        { t: '週末', k: 'しゅうまつ' }, { t: '休日', k: 'きゅうじつ' }, { t: '今日', k: 'きょう' }, { t: '明日', k: 'あした' }
+      ];
+
+      const topics = [
+        { t: '新しい本を読む', k: 'あたらしいほんをよむ' },
+        { t: '音楽を聴く', k: 'おんがくをきく' },
+        { t: '漢字の練習をする', k: 'かんじのれんしゅうをする' },
+        { t: '計算問題を解く', k: 'けいさんもんだいをとく' },
+        { t: '理科の実験をする', k: 'りかのじっけんをする' },
+        { t: '社会の地図を見る', k: 'しゃかいのちずをみる' },
+        { t: '英語の単語を覚える', k: 'えいごのたんごをおぼえる' },
+        { t: '絵を丁寧に描く', k: 'えをていねいにかく' },
+        { t: '歌を元気に歌う', k: 'うたをげんきにうたう' },
+        { t: '運動をして汗を流す', k: 'うんどうをしてあせをながす' },
+        { t: '美味しいご飯を食べる', k: 'おいしいごはんをたべる' },
+        { t: '温かいお茶を飲む', k: 'あたたかいおちゃをのむ' },
+        { t: '綺麗な景色を撮る', k: 'きれいなけしきをとる' },
+        { t: '日記に思い出を書く', k: 'にっきにおもいでをかく' },
+        { t: '深呼吸をして整える', k: 'しんこきゅうをしてととのえる' },
+        { t: '早起きして準備する', k: 'はやおきしてじゅんびする' },
+        { t: '整理整頓を心がける', k: 'せいりせいとんをこころがける' },
+        { t: '目標に向かって進む', k: 'もくひょうにむかってすすむ' },
+        { t: '笑顔であいさつする', k: 'えがおであいさつする' },
+        { t: '感謝の気持ちを伝える', k: 'かんしゃのきもちをつたえる' },
+        { t: 'ゆっくり休んで回復する', k: 'ゆっくりやすんでかいふくする' },
+        { t: '自然の風を感じる', k: 'しぜんのかぜをかじる' },
+        { t: '星を眺めて考える', k: 'ほしをながめてかんがえる' },
+        { t: '花に水をあげる', k: 'はなにみずをあげる' },
+        { t: 'タイピングを練習する', k: 'たいぴんぐをれんしゅうする' },
+        { t: '新しい知識を学ぶ', k: 'あたらしいちしきをまなぶ' },
+        { t: '計画を立てて動く', k: 'けいかくをたててうごく' },
+        { t: '道具を大切に扱う', k: 'どうぐをたいせつにあつかう' },
+        { t: '約束の時間を守る', k: 'やくそくのじかんをまもる' },
+        { t: '優しい言葉を使う', k: 'やさしいことばをつかう' }
+      ];
+
+      // 修正: タイポ防止
+      topics[21] = { t: '自然の風を感じる', k: 'しぜんのかぜをかんじる' };
+
+      const endings = [
+        { t: 'のが好きです', k: 'のがすきです' },
+        { t: 'ことは大切です', k: 'ことはたいせつです' },
+        { t: 'と心が弾みます', k: 'とこころがはずみます' },
+        { t: '習慣を続けます', k: 'しゅうかんをつづけます' },
+        { t: '時間を楽しみます', k: 'じかんをたのしみます' },
+        { t: '工夫をしています', k: 'くふうをしています' }
+      ];
+
+      // 1) 「主語（場所・時）」＋「行動」
+      for (const s of subjects) {
+        for (const tp of topics) {
+          if (JAPANESE_WORDS.length >= 1000) break;
+          addWord(`${s.t}に${tp.t}`, `${s.k}に${tp.k}`);
+        }
+        if (JAPANESE_WORDS.length >= 1000) break;
+      }
+
+      // 2) 「行動」＋「結び」
+      if (JAPANESE_WORDS.length < 1000) {
+        for (const tp of topics) {
+          for (const e of endings) {
+            if (JAPANESE_WORDS.length >= 1000) break;
+            addWord(`${tp.t}${e.t}`, `${tp.k}${e.k}`);
+          }
+          if (JAPANESE_WORDS.length >= 1000) break;
+        }
+      }
+    })();
+
+    // ============================================================
+    // 2-3. 漢字部分に自動で読み仮名（<ruby>）を振るヘルパー
+    // ============================================================
+    function isKanjiOrKanaSame(ch) {
+      return /[\u3040-\u309f\u30a0-\u30ffー・a-zA-Z0-9０-９]/.test(ch);
+    }
+
+    function toHiragana(str) {
+      return str.replace(/[\u30a1-\u30f6]/g, m => String.fromCharCode(m.charCodeAt(0) - 0x60));
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function buildRubyHtml(text, kana) {
+      // 漢字が含まれていない場合はそのまま返す
+      if (!/[\u4e00-\u9faf\u3005\u3006]/.test(text)) {
+        return escapeHtml(text);
+      }
+
+      const hiraText = toHiragana(text);
+      const tokens = [];
+      let i = 0;
+      let kIdx = 0;
+
+      while (i < text.length) {
+        const ch = text[i];
+        if (!/[\u4e00-\u9faf\u3005\u3006]/.test(ch)) {
+          // 非漢字（ひらがな・カタカナ・記号など）
+          tokens.push(escapeHtml(ch));
+          if (hiraText[i] === kana[kIdx]) {
+            kIdx++;
+          }
+          i++;
+        } else {
+          // 連続する漢字ブロックをまとめる
+          let kanjiEnd = i;
+          while (kanjiEnd < text.length && /[\u4e00-\u9faf\u3005\u3006]/.test(text[kanjiEnd])) {
+            kanjiEnd++;
+          }
+          const kanjiBlock = text.slice(i, kanjiEnd);
+
+          // 漢字ブロック直後のアンカー（次の非漢字文字列）を探す
+          if (kanjiEnd >= text.length) {
+            const ruby = kana.slice(kIdx);
+            tokens.push(`<ruby>${escapeHtml(kanjiBlock)}<rt>${escapeHtml(ruby)}</rt></ruby>`);
+            kIdx = kana.length;
+            i = kanjiEnd;
+          } else {
+            const nextChar = hiraText[kanjiEnd];
+            let foundAt = kana.indexOf(nextChar, kIdx + 1);
+            if (foundAt === -1) {
+              // 見つからない場合は残りをフォールバック割り当て
+              const ruby = kana.slice(kIdx);
+              tokens.push(`<ruby>${escapeHtml(kanjiBlock)}<rt>${escapeHtml(ruby)}</rt></ruby>`);
+              kIdx = kana.length;
+              i = kanjiEnd;
+            } else {
+              const ruby = kana.slice(kIdx, foundAt);
+              tokens.push(`<ruby>${escapeHtml(kanjiBlock)}<rt>${escapeHtml(ruby)}</rt></ruby>`);
+              kIdx = foundAt;
+              i = kanjiEnd;
+            }
+          }
+        }
+      }
+
+      return tokens.join('');
+    }
+
+    // ============================================================
+    // 3. 柔軟なローマ字解析テーブル
+    // ============================================================
+    const ROMAJI_MAP = {
+      'あ': ['a'], 'い': ['i', 'yi'], 'う': ['u', 'wu'], 'え': ['e'], 'お': ['o'],
+      'か': ['ka', 'ca'], 'き': ['ki'], 'く': ['ku', 'cu'], 'け': ['ke'], 'こ': ['ko', 'co'],
+      'さ': ['sa'], 'し': ['si', 'shi', 'ci'], 'す': ['su'], 'せ': ['se', 'ce'], 'そ': ['so'],
+      'た': ['ta'], 'ち': ['ti', 'chi'], 'つ': ['tu', 'tsu'], 'て': ['te'], 'と': ['to'],
+      'な': ['na'], 'に': ['ni'], 'ぬ': ['nu'], 'ね': ['ne'], 'の': ['no'],
+      'は': ['ha'], 'ひ': ['hi'], 'ふ': ['hu', 'fu'], 'へ': ['he'], 'ほ': ['ho'],
+      'ま': ['ma'], 'み': ['mi'], 'む': ['mu'], 'め': ['me'], 'も': ['mo'],
+      'や': ['ya'], 'ゆ': ['yu'], 'よ': ['yo'],
+      'ら': ['ra'], 'り': ['ri'], 'る': ['ru'], 'れ': ['re'], 'ろ': ['ro'],
+      'わ': ['wa'], 'を': ['wo'], 'ん': ['n', 'nn', 'xn'],
+      'が': ['ga'], 'ぎ': ['gi'], 'ぐ': ['gu'], 'げ': ['ge'], 'ご': ['go'],
+      'ざ': ['za'], 'じ': ['zi', 'ji'], 'ず': ['zu'], 'ぜ': ['ze'], 'ぞ': ['zo'],
+      'だ': ['da'], 'ぢ': ['di'], 'づ': ['du'], 'で': ['de'], 'ど': ['do'],
+      'ば': ['ba'], 'び': ['bi'], 'ぶ': ['bu'], 'べ': ['be'], 'ぼ': ['bo'],
+      'ぱ': ['pa'], 'ぴ': ['pi'], 'ぷ': ['pu'], 'ぺ': ['pe'], 'ぽ': ['po'],
+      'ぁ': ['la', 'xa'], 'ぃ': ['li', 'xi'], 'ぅ': ['lu', 'xu'], 'ぇ': ['le', 'xe'], 'ぉ': ['lo', 'xo'],
+      'ゃ': ['lya', 'xya'], 'ゅ': ['lyu', 'xyu'], 'ょ': ['lyo', 'xyo'],
+      'っ': ['ltu', 'xtu', 'ltsu', 'xtsu'],
+      'ー': ['-'],
+      // 拗音・外来音
+      'きゃ': ['kya'], 'きゅ': ['kyu'], 'きょ': ['kyo'],
+      'しゃ': ['sya', 'sha'], 'しゅ': ['syu', 'shu'], 'しょ': ['syo', 'sho'], 'しぇ': ['she', 'sye'],
+      'ちゃ': ['tya', 'cha', 'cya'], 'ちゅ': ['tyu', 'chu', 'cyu'], 'ちょ': ['tyo', 'cho', 'cyo'], 'ちぇ': ['che', 'tye'],
+      'にゃ': ['nya'], 'にゅ': ['nyu'], 'にょ': ['nyo'],
+      'ひゃ': ['hya'], 'ひゅ': ['hyu'], 'ひょ': ['hyo'],
+      'みゃ': ['mya'], 'みゅ': ['myu'], 'みょ': ['myo'],
+      'りゃ': ['rya'], 'りゅ': ['ryu'], 'りょ': ['ryo'],
+      'ぎゃ': ['gya'], 'ぎゅ': ['gyu'], 'ぎょ': ['gyo'],
+      'じゃ': ['zya', 'ja', 'jya'], 'じゅ': ['zyu', 'ju', 'jyu'], 'じょ': ['zyo', 'jo', 'jyo'], 'じぇ': ['je', 'jye', 'zye'],
+      'びゃ': ['bya'], 'びゅ': ['byu'], 'びょ': ['byo'],
+      'ぴゃ': ['pya'], 'ぴゅ': ['pyu'], 'ぴょ': ['pyo'],
+      'ふぁ': ['fa'], 'ふぃ': ['fi'], 'ふぇ': ['fe'], 'ふぉ': ['fo'],
+      'てぃ': ['thi', 'ti'], 'でぃ': ['dhi', 'di'],
+      'うぃ': ['wi'], 'うぇ': ['we'], 'うぉ': ['wo'],
+      'ゔぁ': ['va'], 'ゔぃ': ['vi'], 'ゔ': ['vu'], 'ゔぇ': ['ve'], 'ゔぉ': ['vo']
+    };
+
+    function parseReadingToChunks(reading) {
+      const chunks = [];
+      let i = 0;
+
+      while (i < reading.length) {
+        const cur = reading[i];
+        const next = reading[i + 1] || '';
+        const pair = cur + next;
+
+        // 促音「っ」
+        if (cur === 'っ' && next) {
+          const nextPair = next + (reading[i + 2] || '');
+          const nextPatterns = ROMAJI_MAP[nextPair] || ROMAJI_MAP[next];
+          if (nextPatterns) {
+            const consonants = [...new Set(
+              nextPatterns
+                .map(p => p[0])
+                .filter(ch => ch && !'aiueon'.includes(ch))
+            )];
+            if (consonants.length > 0) {
+              chunks.push({
+                kana: 'っ',
+                patterns: [...consonants, 'ltu', 'xtu', 'ltsu', 'xtsu']
+              });
+              i++;
+              continue;
+            }
+          }
+        }
+
+        // 撥音「ん」
+        if (cur === 'ん') {
+          const nextPair = next + (reading[i + 2] || '');
+          const nextPatterns = ROMAJI_MAP[nextPair] || ROMAJI_MAP[next];
+          // 次が母音・や行・な行、または末尾なら 'nn' / 'xn' が必須
+          const requiresDouble = !next || (nextPatterns && nextPatterns.some(p => 'aiueoyn'.includes(p[0])));
+          chunks.push({
+            kana: 'ん',
+            patterns: requiresDouble ? ['nn', 'xn'] : ['n', 'nn', 'xn']
+          });
+          i++;
+          continue;
+        }
+
+        // 2文字（拗音・外来音）
+        if (next && ROMAJI_MAP[pair]) {
+          chunks.push({ kana: pair, patterns: [...ROMAJI_MAP[pair]] });
+          i += 2;
+          continue;
+        }
+
+        // 1文字
+        if (ROMAJI_MAP[cur]) {
+          chunks.push({ kana: cur, patterns: [...ROMAJI_MAP[cur]] });
+          i++;
+          continue;
+        }
+
+        chunks.push({ kana: cur, patterns: [cur.toLowerCase()] });
+        i++;
+      }
+
+      return chunks;
+    }
+
+    // ============================================================
+    // 4. Web Audio API サウンドエンジン
+    // ============================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        return this.enabled;
+      }
+
+      playClick() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620 + Math.random() * 60, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.038);
+
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      }
+
+      playError() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.1);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      playWordClear() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [587.33, 880].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.04);
+          gain.gain.setValueAtTime(0.06, now + i * 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.04);
+          osc.stop(now + i * 0.04 + 0.15);
+        });
+      }
+
+      playFinish() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.065);
+          gain.gain.setValueAtTime(0.085, now + i * 0.065);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.42);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.065);
+          osc.stop(now + i * 0.065 + 0.45);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // ============================================================
+    // 5. オンスクリーンキーボード（JIS準拠 英字＋数字＋ハイフン）
+    // ============================================================
+    const JIS_ROWS = [
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-'],
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+      ['z', 'x', 'c', 'v', 'b', 'n', 'm']
+    ];
+    const keyEls = new Map();
+
+    function buildKeyboard() {
+      const container = document.getElementById('virtual-keyboard');
+      container.innerHTML = '';
+      keyEls.clear();
+
+      JIS_ROWS.forEach((row, rIdx) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'flex justify-center gap-1.5';
+        // JISらしい僅かな段差オフセット
+        if (rIdx === 1) rowEl.style.paddingLeft = '12px';
+        if (rIdx === 2) rowEl.style.paddingLeft = '26px';
+        if (rIdx === 3) rowEl.style.paddingLeft = '42px';
+
+        row.forEach((k) => {
+          const el = document.createElement('div');
+          el.className = 'kbd-key w-10 h-9 lg:w-11 lg:h-10 rounded-lg border border-slate-300 bg-slate-50 text-slate-700 font-mono-code text-xs font-bold uppercase flex items-center justify-center';
+          el.textContent = k;
+          rowEl.appendChild(el);
+          keyEls.set(k, el);
+        });
+        container.appendChild(rowEl);
+      });
+    }
+
+    function highlightNextKey(ch) {
+      keyEls.forEach(el => el.classList.remove('kbd-guide'));
+      if (!ch) return;
+      const el = keyEls.get(ch.toLowerCase());
+      if (el) el.classList.add('kbd-guide');
+    }
+
+    function animateKeyPress(ch, isMiss = false) {
+      const el = keyEls.get(ch.toLowerCase());
+      if (!el) return;
+      const cls = isMiss ? 'kbd-miss' : 'kbd-hit';
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 130);
+    }
+
+    // ============================================================
+    // 6. ゲーム状態・DOM参照
+    // ============================================================
+    const state = {
+      screen: 'start', // 'start' | 'play' | 'result'
+      paused: false,
+      selectedModeId: 'time60',
+      timerId: null,
+      lastTick: 0,
+      elapsed: 0,
+
+      currentWord: null,
+      nextWord: null,
+      chunks: [],
+      chunkIndex: 0,
+      buffer: '',
+      activePattern: '',
+      typedHistory: '',
+
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      correctKeys: 0,
+      missKeys: 0
+    };
+
+    const elScreenStart = document.getElementById('screen-start');
+    const elScreenPlay = document.getElementById('screen-play');
+    const elScreenResult = document.getElementById('screen-result');
+    const elHeaderMenu = document.getElementById('header-menu-btn');
+    const elPauseModal = document.getElementById('pause-modal');
+
+    const elHudPrimaryLabel = document.getElementById('hud-primary-label');
+    const elHudPrimaryValue = document.getElementById('hud-primary-value');
+    const elHudSecondaryLabel = document.getElementById('hud-secondary-label');
+    const elHudSecondaryValue = document.getElementById('hud-secondary-value');
+    const elHudKpm = document.getElementById('hud-kpm');
+    const elHudWpm = document.getElementById('hud-wpm');
+    const elHudAcc = document.getElementById('hud-acc');
+    const elHudCombo = document.getElementById('hud-combo');
+    const elProgressBar = document.getElementById('progress-bar');
+
+    const elPromptCard = document.getElementById('prompt-card');
+    const elFlashOverlay = document.getElementById('flash-overlay');
+    const elComboPopupLayer = document.getElementById('combo-popup-layer');
+    const elPlayModeBadge = document.getElementById('play-mode-badge');
+    const elWordReading = document.getElementById('word-reading');
+    const elWordText = document.getElementById('word-text');
+    const elRomajiGuide = document.getElementById('romaji-guide');
+    const elNextWordPreview = document.getElementById('next-word-preview');
+
+    function showScreen(name) {
+      state.screen = name;
+      elScreenStart.classList.toggle('hidden', name !== 'start');
+      elScreenPlay.classList.toggle('hidden', name !== 'play');
+      elScreenPlay.classList.toggle('flex', name === 'play');
+      elScreenResult.classList.toggle('hidden', name !== 'result');
+
+      const inPlay = name === 'play';
+      elHeaderMenu.classList.toggle('hidden', !inPlay);
+      elHeaderMenu.classList.toggle('flex', inPlay);
+
+      if (!inPlay) {
+        state.paused = false;
+        elPauseModal.classList.add('hidden');
+      }
+    }
+
+    function openPauseMenu() {
+      if (state.screen !== 'play' || state.paused) return;
+      state.paused = true;
+      clearInterval(state.timerId);
+      state.timerId = null;
+      sound.playClick();
+      elPauseModal.classList.remove('hidden');
+    }
+
+    function resumeGame() {
+      if (state.screen !== 'play' || !state.paused) return;
+      state.paused = false;
+      elPauseModal.classList.add('hidden');
+      sound.playClick();
+      startTimerLoop();
+    }
+
+    function startTimerLoop() {
+      clearInterval(state.timerId);
+      state.lastTick = performance.now();
+      state.timerId = setInterval(() => {
+        if (state.paused) return;
+        const now = performance.now();
+        state.elapsed += (now - state.lastTick) / 1000;
+        state.lastTick = now;
+
+        const m = MODES[state.selectedModeId];
+        if (m.type === 'time' && state.elapsed >= m.limit) {
+          state.elapsed = m.limit;
+          updateHUD();
+          finishGame();
+          return;
+        }
+        updateHUD();
+      }, 50);
+    }
+
+    // モード選択カード
+    document.querySelectorAll('#mode-grid .mode-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('#mode-grid .mode-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        state.selectedModeId = card.dataset.mode;
+        sound.playClick();
+      });
+    });
+
+    // サウンドトグル
+    document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+      const on = sound.toggle();
+      document.getElementById('sound-icon-on').classList.toggle('hidden', !on);
+      document.getElementById('sound-icon-off').classList.toggle('hidden', on);
+      document.getElementById('sound-label').textContent = on ? '音 ON' : '音 OFF';
+    });
+
+    // ============================================================
+    // 7. 単語抽選・表示更新
+    // ============================================================
+    function pickWord(excludeText = '') {
+      let w;
+      do {
+        w = JAPANESE_WORDS[Math.floor(Math.random() * JAPANESE_WORDS.length)];
+      } while (w.text === excludeText && JAPANESE_WORDS.length > 1);
+      return w;
+    }
+
+    function loadWord(wordObj) {
+      state.currentWord = wordObj;
+      state.chunks = parseReadingToChunks(wordObj.kana);
+      state.chunkIndex = 0;
+      state.buffer = '';
+      state.typedHistory = '';
+      state.activePattern = state.chunks[0] ? state.chunks[0].patterns[0] : '';
+      state.nextWord = pickWord(wordObj.text);
+
+      elWordReading.textContent = wordObj.kana;
+      elWordText.innerHTML = buildRubyHtml(wordObj.text, wordObj.kana);
+      elNextWordPreview.textContent = state.nextWord.text;
+
+      elWordText.classList.remove('animate-pop-word');
+      void elWordText.offsetWidth;
+      elWordText.classList.add('animate-pop-word');
+
+      renderRomaji();
+    }
+
+    function renderRomaji() {
+      const completed = state.typedHistory + state.buffer;
+      let remaining = '';
+
+      if (state.chunkIndex < state.chunks.length) {
+        remaining += state.activePattern.slice(state.buffer.length);
+        for (let i = state.chunkIndex + 1; i < state.chunks.length; i++) {
+          remaining += state.chunks[i].patterns[0];
+        }
+      }
+
+      const nextChar = remaining[0] || '';
+      const restChars = remaining.slice(1);
+      const parts = [];
+
+      for (const ch of completed) {
+        parts.push(`<span class="text-emerald-600">${ch}</span>`);
+      }
+      if (nextChar) {
+        parts.push(`<span class="char-current px-0.5">${nextChar}</span>`);
+      }
+      for (const ch of restChars) {
+        parts.push(`<span class="text-slate-300">${ch}</span>`);
+      }
+
+      elRomajiGuide.innerHTML = parts.join('');
+      highlightNextKey(nextChar);
+    }
+
+    function formatTime(sec) {
+      const mins = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      const ds = Math.floor((sec % 1) * 100);
+      return `${String(mins).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ds).padStart(2, '0')}`;
+    }
+
+    function formatCountdown(sec) {
+      if (sec >= 60) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+      return sec.toFixed(1);
+    }
+
+    // ============================================================
+    // 8. ゲーム開始・更新・終了
+    // ============================================================
+    function startGame() {
+      sound.init();
+      clearInterval(state.timerId);
+      state.paused = false;
+      elPauseModal.classList.add('hidden');
+
+      state.elapsed = 0;
+      state.score = 0;
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.correctKeys = 0;
+      state.missKeys = 0;
+
+      const mode = MODES[state.selectedModeId];
+      elPlayModeBadge.textContent = mode.label;
+
+      showScreen('play');
+      loadWord(pickWord(''));
+      updateHUD();
+
+      startTimerLoop();
+    }
+
+    function updateHUD() {
+      const mode = MODES[state.selectedModeId];
+      const safeElapsed = Math.max(0.1, state.elapsed);
+      const total = state.correctKeys + state.missKeys;
+      const acc = total === 0 ? 100 : Math.round((state.correctKeys / total) * 100);
+      const kpm = Math.round((state.correctKeys / safeElapsed) * 60);
+      const wpm = Math.round(kpm / 5);
+
+      elHudKpm.textContent = kpm;
+      elHudWpm.textContent = wpm;
+      elHudAcc.textContent = `${acc}%`;
+      elHudCombo.textContent = state.combo;
+
+      if (mode.type === 'time') {
+        const rem = Math.max(0, mode.limit - state.elapsed);
+        elHudPrimaryLabel.textContent = '残り時間';
+        elHudPrimaryValue.textContent = formatCountdown(rem);
+        elHudSecondaryLabel.textContent = 'スコア';
+        elHudSecondaryValue.textContent = state.score.toLocaleString();
+
+        const pct = (rem / mode.limit) * 100;
+        elProgressBar.style.width = `${pct}%`;
+        if (pct < 18) {
+          elHudPrimaryValue.className = 'text-2xl font-black font-mono-code text-rose-600 leading-tight';
+          elProgressBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-100 ease-linear';
+        } else {
+          elHudPrimaryValue.className = 'text-2xl font-black font-mono-code text-blue-600 leading-tight';
+          elProgressBar.className = 'h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-100 ease-linear';
+        }
+      } else {
+        const remainingChars = Math.max(0, mode.target - state.correctKeys);
+        elHudPrimaryLabel.textContent = '経過時間';
+        elHudPrimaryValue.textContent = formatTime(state.elapsed).slice(0, 5);
+        elHudPrimaryValue.className = 'text-2xl font-black font-mono-code text-blue-600 leading-tight';
+        elHudSecondaryLabel.textContent = '残り文字数';
+        elHudSecondaryValue.textContent = `${remainingChars}`;
+
+        const pct = Math.min(100, (state.correctKeys / mode.target) * 100);
+        elProgressBar.style.width = `${pct}%`;
+        elProgressBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-blue-600 rounded-full transition-all duration-100 ease-linear';
+      }
+    }
+
+    function spawnComboPopup(text) {
+      const el = document.createElement('div');
+      el.className = 'animate-float-up absolute left-1/2 top-1/4 text-sm font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-0.5 rounded-full shadow-sm whitespace-nowrap';
+      el.textContent = text;
+      elComboPopupLayer.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function calcRank(kpm, acc) {
+      const scoreIndex = kpm * (acc / 100);
+      if (scoreIndex >= 380) return { label: 'S+', cls: 'text-indigo-600' };
+      if (scoreIndex >= 300) return { label: 'S',  cls: 'text-blue-600' };
+      if (scoreIndex >= 230) return { label: 'A',  cls: 'text-emerald-600' };
+      if (scoreIndex >= 160) return { label: 'B',  cls: 'text-sky-600' };
+      return { label: 'C', cls: 'text-slate-600' };
+    }
+
+    function finishGame() {
+      clearInterval(state.timerId);
+      sound.playFinish();
+
+      const mode = MODES[state.selectedModeId];
+      const safeElapsed = Math.max(0.1, state.elapsed);
+      const total = state.correctKeys + state.missKeys;
+      const acc = total === 0 ? 100 : (state.correctKeys / total) * 100;
+      const kpm = Math.round((state.correctKeys / safeElapsed) * 60);
+
+      document.getElementById('res-mode-title').textContent = `${mode.label} 結果`;
+
+      if (mode.type === 'time') {
+        document.getElementById('res-main-label').textContent = '総入力文字数';
+        document.getElementById('res-main-value').textContent = state.correctKeys.toLocaleString();
+        document.getElementById('res-main-unit').textContent = '文字';
+      } else {
+        document.getElementById('res-main-label').textContent = 'かかった時間';
+        document.getElementById('res-main-value').textContent = state.elapsed.toFixed(2);
+        document.getElementById('res-main-unit').textContent = '秒';
+      }
+
+      document.getElementById('res-kpm').textContent = kpm;
+      document.getElementById('res-acc').textContent = `${acc.toFixed(1)}%`;
+      document.getElementById('res-miss').textContent = state.missKeys;
+
+      showScreen('result');
+    }
+
+    // ============================================================
+    // 9. キー入力判定
+    // ============================================================
+    function handleKey(rawKey) {
+      const key = rawKey.toLowerCase();
+      const chunk = state.chunks[state.chunkIndex];
+      if (!chunk) return;
+
+      const candidate = state.buffer + key;
+      const matched = chunk.patterns.filter(p => p.startsWith(candidate));
+
+      if (matched.length > 0) {
+        sound.playClick();
+        animateKeyPress(key, false);
+
+        state.correctKeys++;
+        state.combo++;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        state.score += 10 + Math.min(20, Math.floor(state.combo / 10) * 5);
+
+        if (state.combo > 0 && state.combo % 20 === 0) {
+          spawnComboPopup(`${state.combo} コンボ!`);
+        }
+
+        // 文字数モードの終了チェック
+        const mode = MODES[state.selectedModeId];
+        if (mode.type === 'chars' && state.correctKeys >= mode.target) {
+          updateHUD();
+          finishGame();
+          return;
+        }
+
+        state.buffer = candidate;
+        state.activePattern = matched[0];
+
+        if (matched.includes(state.buffer)) {
+          state.typedHistory += state.buffer;
+          state.buffer = '';
+          state.chunkIndex++;
+
+          if (state.chunkIndex >= state.chunks.length) {
+            sound.playWordClear();
+            loadWord(state.nextWord);
+            updateHUD();
+            return;
+          } else {
+            state.activePattern = state.chunks[state.chunkIndex].patterns[0];
+          }
+        }
+
+        renderRomaji();
+        updateHUD();
+      } else {
+        sound.playError();
+        animateKeyPress(key, true);
+
+        state.missKeys++;
+        state.combo = 0;
+
+        elPromptCard.classList.remove('animate-shake');
+        void elPromptCard.offsetWidth;
+        elPromptCard.classList.add('animate-shake');
+
+        document.body.classList.remove('animate-screen-shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('animate-screen-shake');
+
+        elFlashOverlay.classList.remove('flash-error');
+        void elFlashOverlay.offsetWidth;
+        elFlashOverlay.classList.add('flash-error');
+
+        updateHUD();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (state.screen === 'play') {
+          e.preventDefault();
+          if (state.paused) {
+            resumeGame();
+          } else {
+            openPauseMenu();
+          }
+        }
+        return;
+      }
+
+      if (state.paused) return;
+
+      if (state.screen === 'start' || state.screen === 'result') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
+      if (state.screen === 'play') {
+        if (e.key === ' ') e.preventDefault();
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.length === 1) {
+          handleKey(e.key);
+        }
+      }
+    });
+
+    // ボタンイベント
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('retry-btn').addEventListener('click', startGame);
+    document.getElementById('back-modes-btn').addEventListener('click', () => {
+      clearInterval(state.timerId);
+      showScreen('start');
+    });
+
+    // プレイ中メニューボタン・モーダル内ボタン
+    elHeaderMenu.addEventListener('click', openPauseMenu);
+    document.getElementById('menu-resume-btn').addEventListener('click', resumeGame);
+    document.getElementById('menu-reset-btn').addEventListener('click', startGame);
+    document.getElementById('menu-home-btn').addEventListener('click', () => {
+      clearInterval(state.timerId);
+      state.paused = false;
+      elPauseModal.classList.add('hidden');
+      sound.playClick();
+      showScreen('start');
+    });
+
+    // モーダルの背景タップで再開
+    elPauseModal.addEventListener('click', (e) => {
+      if (e.target === elPauseModal) {
+        resumeGame();
+      }
+    });
+
+    // 初期化
+    window.addEventListener('DOMContentLoaded', () => {
+      buildKeyboard();
+    });
+  </script>
+</body>
+</html>
